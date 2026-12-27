@@ -104,6 +104,17 @@ body.on main{margin-top:0}
 /* aviso */
 #toast{width:max-content;max-width:calc(100% - 32px);bottom:calc(88px + env(safe-area-inset-bottom));padding:0 4px 0 16px;gap:4px;border-radius:22px;font-size:15px;min-height:42px;box-shadow:0 4px 16px #0004;animation:up .25s}#toast span{padding:8px 12px 8px 0}#toast button{background:none;color:#ffd23f;min-height:42px;padding:0 12px}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #toast button{color:#8a5a00}}:root[data-theme=dark] #toast button{color:#8a5a00}@keyframes up{from{opacity:0;transform:translateY(12px)}}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}#fx i{position:absolute;top:38%;left:50%;width:11px;height:11px;border-radius:3px;animation:fx 1.3s cubic-bezier(.15,.7,.4,1) forwards}@keyframes fx{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+/* portada en juego */
+html{scroll-padding-top:66px}
+body.on header{display:flex;flex-direction:column;height:210px;top:-156px;padding-top:16px;padding-bottom:14px;background-size:150%;background-position:47% 90%}
+body.on header::before{background:linear-gradient(#0f3d24a6,#0f3d2400 38%,#0f3d2400 62%,#0f3d24e0 86%,#0f3d24f2)}
+body.on h1{font-size:26px;text-shadow:0 1px 8px #0f3d24}body.on #live.on{top:22px}
+body.on #mini{order:2;margin-top:auto;text-shadow:0 1px 4px #0f3d24}
+@media(min-width:700px){body.on header{height:260px;top:-206px;background-size:cover;background-position:50% 86%}}
+/* quien anota: foto mas baja para que los botones queden a la vista */
+@media(max-width:699px){body.on.yo header{height:132px;top:-78px;padding-top:12px;background-position:47% 86%}body.on.yo h1{font-size:22px}body.on.yo #live.on{top:18px}
+.yo #play{padding-top:12px}.yo #ht{margin-top:8px;font-size:17px}.yo .turn{padding:4px 0 14px}.yo .turn b{font-size:28px}.yo .hits{margin-top:8px}.yo .hits button{min-height:56px}}
+.ball{box-shadow:inset 0 0 0 1px #ffffff40}
 #toast{left:12px;translate:none;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100% - 218px);font-size:14px;padding-left:12px}#toast span{padding-right:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#toast button{padding:0 8px}
 </style></head><body>
 <header><h1>Croquet <br>Echeverría</h1><p id="mini"></p><div id="live" role="status"><span id="lt">Conectando…</span><button id="take" class="go" hidden>Yo anoto</button></div></header>
@@ -153,9 +164,9 @@ const clean=d=>({p:d.p.map(p=>({n:p.n,s:p.s.map(g=>Number.isInteger(g)&&g>0&&g<8
 const played=()=>S.p.some(p=>p.s.some(Boolean));
 const miss=h=>S.p.filter(p=>!p.s[h]).map(p=>p.n);
 const y=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a.at(-1);
-// posiciones con todo lo anotado; con una lista de arcos, solo esos
+// posiciones con los arcos que ya completaron todos
 function rank(solo){
-  const done=hoops.filter(h=>S.p.every(p=>p.s[h])),f=h=>!solo||solo.includes(h);
+  const done=hoops.filter(h=>S.p.every(p=>p.s[h])),f=h=>(solo||done).includes(h);
   const L=S.p.map((p,i)=>({n:p.n,i,v:sum(p,f)})).sort((a,b)=>a.v-b.v||a.i-b.i);
   L.forEach(o=>o.r=1+L.filter(q=>q.v<o.v).length);
   return{L,done};
@@ -176,16 +187,16 @@ function draw(){
   $('prev').disabled=S.h===0;$('prev').style.opacity=S.h?1:.4;
   $('next').hidden=S.h===N-1;$('next').className=full(S.h)?'go':'';
   if(!miss(S.h).length)$('warn').hidden=true;
-  const{L,done}=rank(),van=S.p.map(p=>cnt(p,Boolean)),tope=Math.max(0,...van),abierto=van.some(v=>v>done.length),hay=played(),faltan=abierto?P.filter((p,i)=>van[i]<tope).map(p=>p.n):[];
-  document.body.classList.toggle('on',played());
-  $('mini').innerHTML=hay?L.slice(0,3).map(o=>`<span class="m${o.r}"><b>${o.r}</b><i>${esc(o.n)}</i> ${o.v}</span>`).join(''):'';
-  $('rt').textContent=!hay?'Aparecen con el primer golpe.':done.length===N?'Resultado final.':faltan.length?'En vivo. '+(faltan.length>3?'Faltan '+faltan.length:(faltan.length>1?'Faltan ':'Falta ')+y(faltan))+' por jugar.':'En vivo. Todos llevan los mismos arcos.';
+  const{L,done}=rank(),hay=done.length>0;
+  document.body.classList.toggle('on',played());document.body.classList.toggle('yo',W);
+  $('mini').innerHTML=hay?L.slice(0,3).map(o=>`<span class="m${o.r}"><b>${o.r}</b><i>${esc(o.n)}</i> ${o.v}</span>`).join(''):'Las posiciones salen al terminar el arco.';
+  $('rt').textContent=!hay?'Aparecen cuando todos terminen el primer arco.':done.length===N?'Resultado final.':'Con '+(done.length===1?'1 arco completo':done.length+' arcos completos')+'. Cambian al terminar cada arco.';
   // diferencia con quien va justo encima
   const dif=o=>{const k=L.indexOf(o),q=L[k-1];if(!q)return'';const d=o.v-q.v;return d?`a ${d} de ${esc(q.n)}`:`empata con ${esc(q.n)}`};
-  const pod=hay&&L.length>2,fa=o=>abierto&&van[o.i]<tope?'falta jugar':'';
+  const pod=hay&&L.length>2;
   $('podio').hidden=!pod;
-  $('podio').innerHTML=pod?[L[1],L[0],L[2]].map(o=>`<div class="g${o.r}">${ball(o.i)}${esc(o.n)}<small>${o.v} pts</small>${o.r>1?`<small>${dif(o)}</small>`:''}${fa(o)?`<small>${fa(o)}</small>`:''}<div style="height:${o.r===1?92:o.r===2?64:44}px">${o.r}</div></div>`).join(''):'';
-  $('rank').innerHTML=hay?L.slice(pod?3:0).map(o=>`<li><b>${o.r}</b>${ball(o.i)}<span>${esc(o.n)}<small>${[dif(o),fa(o)].filter(Boolean).join(' · ')}</small></span><b>${o.v}</b></li>`).join(''):'';
+  $('podio').innerHTML=pod?[L[1],L[0],L[2]].map(o=>`<div class="g${o.r}">${ball(o.i)}${esc(o.n)}<small>${o.v} pts</small>${o.r>1?`<small>${dif(o)}</small>`:''}<div style="height:${o.r===1?92:o.r===2?64:44}px">${o.r}</div></div>`).join(''):'';
+  $('rank').innerHTML=hay?L.slice(pod?3:0).map(o=>`<li><b>${o.r}</b>${ball(o.i)}<span>${esc(o.n)}<small>${dif(o)}</small></span><b>${o.v}</b></li>`).join(''):'';
   $('tb').innerHTML=`<thead><tr><th class="name">Arco</th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr></thead><tbody><tr class="tot"><th class="name">Total</th>${P.map(p=>`<td>${total(p)}</td>`).join('')}</tr>${hoops.map(h=>`<tr><th class="name">${h}</th>${P.map((p,i)=>{const g=p.s[h],q=g?pts(g):'·';return`<td class="${g===1?'neg':g>6?'max':''}">${W?`<button data-i="${i}" data-k="${h}" aria-label="${esc(p.n)}, arco ${h}: ${g?q+' puntos':'sin anotar'}">${q}</button>`:q}</td>`}).join('')}</tr>`).join('')}</tbody>`;
   $('th').hidden=!W;$('share2').hidden=!hay;$('back').disabled=!U.length;$('back').style.opacity=U.length?1:.4;
   finale(any,L,done);history_();
@@ -326,7 +337,7 @@ $('new').onclick=e=>sure(e.currentTarget,'Toca otra vez para borrar los puntos',
 let l;try{l=JSON.parse(get(K))}catch(e){}
 if(ok(l))S=clean(l);else S={p:LISTA.map(n=>({n,s:Array(N).fill(null)})),h:0,t:0,l:1};
 W=get('cricket-anoto')==='1';draw();names();pull();
-(function ciclo(){setTimeout(async()=>{if(!document.hidden)await pull();ciclo()},W?15000:3000)})();
+(function ciclo(){setTimeout(async()=>{if(!document.hidden)await pull();ciclo()},W?15000:6000)})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 }
 </script></body></html>
