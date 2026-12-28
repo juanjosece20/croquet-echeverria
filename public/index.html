@@ -234,10 +234,10 @@ function history_(){
   $('champ').innerHTML=Object.values(M).sort((x,z)=>z.w-x.w||x.b-z.b).map(q=>`<li>${cara(q.n)}<span>${esc(q.n)}<small>${q.c===1?'1 partida':q.c+' partidas'}, mejor puntaje ${q.b}</small></span>${q.w?`<div class="cup" aria-label="${q.w} victorias"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 15v3M8 20h8v-2H8z"/></svg><b>${q.w}</b></div>`:''}</li>`).join('');
   $('games').innerHTML=G.map((j,i)=>{const m=Math.min(...j.r.map(o=>o.v));return`<details><summary>${esc(dia(j.d))}: ${j.r.filter(o=>o.v===m).length>1?'empate entre':'ganó'} ${esc(y(j.r.filter(o=>o.v===m).map(o=>o.n)))}</summary><ol>${j.r.map(o=>`<li>${esc(o.n)}: ${o.v} pts</li>`).join('')}</ol>${W&&i<(S.g||[]).length?`<button data-del="${i}" style="margin-bottom:12px">Borrar esta partida</button>`:''}</details>`}).reverse().join('');
 }
-// ---- imagen para compartir: foto arriba y listado abajo
+// ---- imagen para compartir: foto, podio de tres y los demás en lista
 const FOTO='finca.jpg';let F=null;
 async function tarjeta(){
-  const{L,done}=rank(),n=L.length,fin=done.length===N,R=92,w=1080,top=590,h=top+n*R+120,c=document.createElement('canvas'),x=c.getContext('2d');c.width=w;c.height=h;
+  const{L,done}=rank(),fin=done.length===N,R=80,w=1080,top=590,pie=top+470,resto=L.slice(3),h=pie+resto.length*R+(resto.length?120:100),c=document.createElement('canvas'),x=c.getContext('2d');c.width=w;c.height=h;
   try{await document.fonts.load('800 40px Outfit')}catch(e){}
   const T=(t,px,py,z,col,al='left',max=960,b=800)=>{x.fillStyle=col;x.textAlign=al;do x.font=`${b} ${z}px Outfit,sans-serif`;while(x.measureText(t).width>max&&(z-=2)>18);x.fillText(t,px,py)};
   x.fillStyle='#0f3d24';x.fillRect(0,0,w,h);
@@ -248,11 +248,14 @@ async function tarjeta(){
   const G=L.filter(o=>o.r===1).map(o=>o.n);
   T((fin?(G.length>1?'Empate: ':'Ganó '):(G.length>1?'Van ganando ':'Va ganando '))+y(G),50,204,100,'#ffd23f','left',980);
   if(!fin)T('Parcial: '+done.length+' de '+N+' arcos completos',50,254,32,'#fff','left',900,500);
-  x.fillStyle='#fff';x.beginPath();x.roundRect(30,top,w-60,n*R+36,40);x.fill();
-  L.forEach((o,i)=>{const t=top+18+i*R,m=t+R/2+17,a=o.r===1;
-    if(a){x.fillStyle='#ffd23f';x.beginPath();x.roundRect(48,t+4,w-96,R-8,26);x.fill()}
-    else if(L[i-1].r!==1){x.fillStyle='#e3ebdf';x.fillRect(76,t,w-152,2)}
-    T(o.r+'.',84,m,46,a?'#0f2a1a':'#157a3a','left',90);T(o.n,180,m,50,'#0f2a1a','left',560,a?800:600);T(o.v+' pts',w-84,m,46,'#0f2a1a','right',240)});
+  x.fillStyle='#fff';x.beginPath();x.roundRect(30,top,w-60,h-top-84,40);x.fill();
+  [[1,215],[0,540],[2,865]].forEach(([k,cx])=>{const o=L[k];if(!o)return;const alto=o.r===1?200:o.r===2?140:95,t=pie-alto,a=o.r===1;
+    x.fillStyle=C[o.i%C.length];x.beginPath();x.arc(cx,t-172,a?56:48,0,7);x.fill();T(([...o.n][0]||'').toUpperCase(),cx,t-172+17,48,o.i%C.length===3?'#222':'#fff','center',90);
+    T(o.n,cx,t-64,50,'#0f2a1a','center',290);T(o.v+' pts',cx,t-20,36,'#3f5546','center',290,600);
+    x.fillStyle=a?'#ffd23f':'#1f7a3d';x.beginPath();x.roundRect(cx-150,t,300,alto,[32,32,0,0]);x.fill();T(o.r,cx,t+alto/2+30,86,a?'#0f2a1a':'#fff','center')});
+  resto.forEach((o,i)=>{const t=pie+16+i*R,m=t+R/2+15;
+    x.fillStyle='#e3ebdf';x.fillRect(i?76:65,i?t:pie,i?w-152:w-130,i?2:4);
+    T(o.r+'.',84,m,42,'#157a3a','left',90);T(o.n,180,m,46,'#0f2a1a','left',560,600);T(o.v+' pts',w-84,m,42,'#0f2a1a','right',240)});
   T('Gana quien tenga menos puntos',w/2,h-32,28,'#d5e5d9','center',900,500);
   return new Promise((r,j)=>c.toBlob(b=>b?r(new File([b],'croquet-echeverria.jpg',{type:'image/jpeg'})):j(),'image/jpeg',.9));
 }
