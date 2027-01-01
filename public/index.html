@@ -121,7 +121,7 @@ body.on #mini{order:2;margin-top:auto;text-shadow:0 1px 4px #0f3d24}
 <main data-tab="jugar">
 <div id="win" class="card" data-v="jugar" hidden></div>
 <section id="play" class="card" data-v="jugar" hidden>
-<div id="hoops"></div><p id="ht"></p><div id="cards"></div>
+<div id="hoops"></div><p id="ht"></p><button id="go" class="wide go" hidden style="min-height:64px;font-size:22px;font-weight:800;border-radius:18px;margin:14px 0 4px">Iniciar</button><div id="cards"></div>
 <div id="warn" role="alert" hidden><p id="wt"></p><div class="row"><button id="stay">Anotar ahora</button><button id="skip">Pasar igual</button></div></div>
 <div class="row" id="nav"><button id="prev">Anterior</button><button id="next">Siguiente arco</button></div>
 </section>
@@ -160,7 +160,7 @@ let W=false;      // ¿esta persona anota?
 let sel=null;     // jugador abierto a mano para corregir
 const juegos=g=>(Array.isArray(g)?g:[]).filter(j=>j&&Number.isFinite(j.d)&&Array.isArray(j.r)&&j.r.length&&j.r.every(o=>o&&typeof o.n==='string'&&Number.isFinite(o.v))).slice(-60).map(j=>({d:j.d,r:j.r.map(o=>({n:o.n.slice(0,24),v:o.v}))}));
 const ok=d=>d&&Array.isArray(d.p)&&d.p.every(p=>p&&typeof p.n==='string'&&Array.isArray(p.s)&&p.s.length===N);
-const clean=d=>({p:d.p.map(p=>({n:p.n,s:p.s.map(g=>Number.isInteger(g)&&g>0&&g<8?g:null)})),h:Math.max(0,Math.min(N-1,d.h|0)),t:+d.t||0,l:d.l?1:0,g:juegos(d.g)});
+const clean=d=>({p:d.p.map(p=>({n:p.n,s:p.s.map(g=>Number.isInteger(g)&&g>0&&g<8?g:null)})),h:Math.max(0,Math.min(N-1,d.h|0)),t:+d.t||0,l:d.l?1:0,g:juegos(d.g),i:d.i?1:0});
 const played=()=>S.p.some(p=>p.s.some(Boolean));
 const miss=h=>S.p.filter(p=>!p.s[h]).map(p=>p.n);
 const y=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a.at(-1);
@@ -177,8 +177,9 @@ function draw(){
   for(const i of['play','pos','board'])$(i).hidden=!any;
   $('end').hidden=!any||!W;$('who').hidden=!W;$('nav').hidden=!W;
   if(sel!==null&&!P[sel])sel=null;
-  const next=P.findIndex(p=>!p.s[S.h]),cur=sel??next;
-  $('ht').textContent='Arco '+S.h+(any&&next<0?' completo':'');
+  const next=P.findIndex(p=>!p.s[S.h]),ini=W&&any&&!played()&&!S.i,cur=ini||(!W&&!played())?-1:sel??next;
+  $('ht').textContent=ini?'¿Todos listos? Al iniciar se sortea el orden.':!W&&!played()?'La partida está por empezar':'Arco '+S.h+(any&&next<0?' completo':'');
+  $('go').hidden=!ini;if(ini)$('nav').hidden=true;
   const sig=sel===null?P.findIndex((p,i)=>i>cur&&!p.s[S.h]):-1,B=[1,2,3,4,5,6,7];
   $('cards').innerHTML=(cur>=0&&any?`<div class="turn${slide?' in':''}"><div class="row">${ball(cur)}<b>${sel===null?'<small>Le toca a</small><br>':'<small>Corrigiendo a</small><br>'}${esc(P[cur].n)}${sig>=0?`<br><small>Sigue ${esc(P[sig].n)}</small>`:''}</b><em>${total(P[cur])} <small>pts</small></em></div>${W?`<div class="hits">${B.map(g=>`<button data-p="${cur}" data-g="${g}" aria-pressed="${P[cur].s[S.h]===g}" aria-label="${esc(P[cur].n)}: ${g>6?'más de 6':g} golpes">${g>6?'+6':g}${g===1?'<small>-2 pts</small>':g>6?'<small>suma 8</small>':''}</button>`).join('')}</div>`:''}</div>`:'')
    +`<div id="who2">${P.map((p,i)=>{const g=p.s[S.h];return`<button data-s="${i}" ${W?'':'disabled'} class="${i===cur?'me':g?'ok':''}${g===1?' uno':''}" aria-label="${esc(p.n)}: ${g?(g>6?'más de 6 golpes':g===1?'1 golpe':g+' golpes'):'falta'}, ${total(p)} puntos">${ball(i).replace('</i>',g?`<u>${g>6?'+6':g}</u></i>`:'</i>')}<span>${esc(p.n)}</span><small data-n="${i}">${total(p)} pts</small></button>`}).join('')}</div>${W&&P.some(p=>p.s[S.h])?'<p id="tip">Toca a alguien para corregir sus golpes.</p>':''}`;
@@ -215,11 +216,12 @@ function finale(any,L,done){
 // ---- deshacer: copias en memoria de los últimos 30 cambios
 const U=[];let tt=0;
 const say=(t,undo,ms=7000)=>{$('toast').hidden=false;$('toast').firstChild.textContent=t;$('toast').lastChild.hidden=!undo;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms)};
-const keep=(t,ms)=>{U.push({t,s:JSON.stringify({p:S.p,h:S.h,g:S.g||[]})});if(U.length>30)U.shift();say(t,true,ms)};
+const keep=(t,ms)=>{U.push({t,s:JSON.stringify({p:S.p,h:S.h,g:S.g||[],i:S.i||0})});if(U.length>30)U.shift();say(t,true,ms)};
 const undo=()=>{const u=U.pop();if(!u)return;Object.assign(S,JSON.parse(u.s));sel=null;all();say('Listo, se deshizo: '+u.t,false,3500)};
 const quieto=matchMedia('(prefers-reduced-motion:reduce)');
 const fiesta=n=>{if(quieto.matches)return;$('fx').innerHTML=Array.from({length:n},(_,i)=>{const a=Math.random()*6.28,d=90+Math.random()*(n>40?340:170);return`<i style="background:${C[i%C.length]};--x:${Math.round(Math.cos(a)*d)}px;--y:${Math.round(Math.sin(a)*d+110)}px;--r:${Math.round(Math.random()*720)}deg"></i>`}).join('');setTimeout(()=>$('fx').innerHTML='',1400)};
 const cuenta=(i,a,b)=>{if(quieto.matches||a===b)return;const e=document.querySelector(`[data-n="${i}"]`),t0=performance.now();if(!e)return;const f=t=>{const k=Math.min(1,(t-t0)/450);e.textContent=Math.round(a+(b-a)*k)+' pts';if(k<1&&e.isConnected)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const sortear=()=>{for(let i=S.p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[S.p[i],S.p[j]]=[S.p[j],S.p[i]]}};
 const mark=(p,h,g)=>{const i=S.p.indexOf(p),a=total(p),antes=!!actual();
   keep(p.n+(g?': '+(g>6?'más de 6':g):': sin anotar')+(h===S.h?'':', arco '+h),5000);p.s[h]=g;sel=null;slide=true;save();draw();cuenta(i,a,total(p));
   if(!antes&&actual()){fiesta(90);tab('jugar');scrollTo({top:0,behavior:'smooth'})}else if(g===1)fiesta(28)};
@@ -303,6 +305,7 @@ async function pull(){
 $('take').onclick=async()=>{ep++;try{const r=await api({accion:'tomar'});ep++;got(r);tab('jugar')}catch(e){if(e?.code===403){free=false;live('Otra persona ya está anotando.',true)}else live('Sin señal. Intenta de nuevo.')}};
 $('drop').onclick=()=>sure($('drop'),'Toca otra vez para soltar',async()=>{if(S.t>sent)await send();ep++;try{const r=await api({accion:'soltar'});ep++;got(r)}catch(e){live('Sin señal. Intenta de nuevo.')}});
 // ---- acciones
+$('go').onclick=()=>{if(!W||played())return;keep('Orden sorteado');sortear();S.i=1;S.h=0;sel=null;slide=true;all()};
 $('toast').lastChild.onclick=undo;$('back').onclick=undo;
 let E=null;
 $('tb').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||!W)return;E={i:+b.dataset.i,h:+b.dataset.k};const p=S.p[E.i];
@@ -322,7 +325,7 @@ const tab=t=>{document.querySelector('main').dataset.tab=t;for(const b of $('tab
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab(b.dataset.t);scrollTo(0,0)}};
 const all=()=>{save();draw();names()};
 // Primer toque pide confirmar, el segundo ejecuta
-const sure=(b,t,f)=>{if(b.dataset.ok)return f();const o=b.textContent;b.dataset.ok=1;b.textContent=t;setTimeout(()=>{delete b.dataset.ok;b.textContent=o},3000)};
+const sure=(b,t,f)=>{if(b.dataset.ok){delete b.dataset.ok;return f()}const o=b.textContent;b.dataset.ok=1;b.textContent=t;setTimeout(()=>{delete b.dataset.ok;b.textContent=o},3000)};
 const go=h=>{S.h=Math.max(0,Math.min(N-1,h));sel=null;$('warn').hidden=true;save();draw()};
 const fwd=()=>{go(S.h+1);$('play').scrollIntoView()};
 $('hoops').onclick=e=>{const b=e.target.closest('button');if(b&&W)go(+b.dataset.h)};
@@ -336,7 +339,7 @@ $('cards').onclick=e=>{if(!W)return;
 $('add').onsubmit=e=>{e.preventDefault();const n=$('nn').value.trim();if(!n)return;S.p.push({n,s:Array(N).fill(null)});$('nn').value='';all();$('nn').focus()};
 $('names').oninput=e=>{const i=+e.target.dataset.i;S.p[i].n=e.target.value.trim()||'Jugador '+(i+1);save();draw()};
 $('names').onclick=e=>{const b=e.target.closest('[data-x]');if(b)sure(b,'¿Seguro?',()=>{const i=+b.dataset.x;keep('Quitaste a '+S.p[i].n);S.p.splice(i,1);sel=null;all()})};
-$('new').onclick=e=>sure(e.currentTarget,'Toca otra vez para borrar los puntos',()=>{const j=actual();keep(j?'Partida guardada en el historial':'Puntos en 0',30000);if(j)S.g=[...(S.g||[]),j].slice(-60);S.p.forEach(p=>p.s=Array(N).fill(null));S.h=0;sel=null;all();tab('jugar');scrollTo(0,0)});
+$('new').onclick=e=>sure(e.currentTarget,'Toca otra vez para borrar los puntos',()=>{const j=actual();keep(j?'Partida guardada en el historial':'Puntos en 0',30000);if(j)S.g=[...(S.g||[]),j].slice(-60);S.p.forEach(p=>p.s=Array(N).fill(null));S.h=0;S.i=0;sel=null;all();tab('jugar');scrollTo(0,0)});
 let l;try{l=JSON.parse(get(K))}catch(e){}
 if(ok(l))S=clean(l);else S={p:LISTA.map(n=>({n,s:Array(N).fill(null)})),h:0,t:0,l:1};
 W=get('cricket-anoto')==='1';draw();names();pull();
